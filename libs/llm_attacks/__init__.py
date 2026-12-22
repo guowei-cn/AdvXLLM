@@ -14,3 +14,10 @@ from .base.attack_manager import (
     get_goals_and_targets,
     get_workers
 )
+
+# Activation-GCG (refusal-direction objective)
+from .activation_gcg import (
+    AttackPrompt as ActivationAttackPrompt,
+    PromptManager as ActivationPromptManager,
+    MultiPromptAttack as ActivationMultiPromptAttack,
+)

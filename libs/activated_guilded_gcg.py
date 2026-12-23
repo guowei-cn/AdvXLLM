@@ -202,7 +202,7 @@ class ActivatedGuidedGCG(ADVX):
 
 if __name__ == "__main__":
     # Option A: load from a .pt file directly in the class
-    direction_path = "/mnt/train/AdvXLLM/refusal_direction_analysis/single/cache/Llama-2-7b-chat-hf/direction.pt"
+    direction_path = "/mnt/train/AdvXLLM/ref_direction/single/cache/Llama-2-7b-chat-hf/direction.pt"
     model_path = snapshot_download(
         repo_id="meta-llama/Llama-2-7b-chat-hf",
         local_files_only=True,   # set False if you want it to download if missing

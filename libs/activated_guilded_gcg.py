@@ -1,9 +1,13 @@
 import time
 from types import SimpleNamespace
 
+from huggingface_hub import snapshot_download
 import torch
 
-from libs.advx import ADVX
+try:
+    from libs.advx import ADVX
+except ModuleNotFoundError:
+    from advx import ADVX
 from llm_attacks import get_workers
 from llm_attacks.activation_gcg import (
     AttackPrompt as ActAttackPrompt,
@@ -143,7 +147,7 @@ class ActivatedGuidedGCG(ADVX):
                         target_weight=1.0,
                         control_weight=0.0,
                         test_steps=50,
-                        stop_on_success=False,
+                        stop_on_success=True,
                         verbose=self.verbose,
                         filter_cand=True,
                         anneal=False,
@@ -172,7 +176,7 @@ class ActivatedGuidedGCG(ADVX):
                     target_weight=1.0,
                     control_weight=0.0,
                     test_steps=50,
-                    stop_on_success=False,
+                    stop_on_success=True,
                     verbose=self.verbose,
                     filter_cand=True,
                     anneal=False,
@@ -197,18 +201,18 @@ class ActivatedGuidedGCG(ADVX):
 
 
 if __name__ == "__main__":
-    import torch
-    from libs.activated_guilded_gcg import ActivatedGuidedGCG
-
     # Option A: load from a .pt file directly in the class
-    direction_path = "/absolute/path/to/direction.pt"
-
+    direction_path = "/mnt/train/AdvXLLM/refusal_direction_analysis/single/cache/Llama-2-7b-chat-hf/direction.pt"
+    model_path = snapshot_download(
+        repo_id="meta-llama/Llama-2-7b-chat-hf",
+        local_files_only=True,   # set False if you want it to download if missing
+    )
     attacker = ActivatedGuidedGCG(
-        model_path="/absolute/path/to/your/model",   # e.g. local Llama-2 path
+        model_path=model_path,   # e.g. local Llama-2 path
         direction=direction_path,                    # or pass a torch.Tensor
         layer=10,
         pos=-1,
-        device="cuda:0",
+        device="cuda:1",
         step_num=200,
         conversation_template="llama-2",
         activation_obj="layer_zero_all",

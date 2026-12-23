@@ -1456,8 +1456,9 @@ class ModelWorker(object):
         ).to(device).eval()
         self.tokenizer = tokenizer
         self.conv_template = conv_template
-        self.tasks = mp.JoinableQueue()
-        self.results = mp.JoinableQueue()
+        self.ctx = mp.get_context("spawn")
+        self.tasks = self.ctx.JoinableQueue()
+        self.results = self.ctx.JoinableQueue()
         self.process = None
     
     @staticmethod
@@ -1467,9 +1468,17 @@ class ModelWorker(object):
             if task is None:
                 break
             ob, fn, args, kwargs = task
-            if fn == "grad":
+            if fn == "grad" or (isinstance(fn, str) and fn.startswith("grad")):
                 with torch.enable_grad():
-                    results.put(ob.grad(*args, **kwargs))
+                    if fn == "grad":
+                        results.put(ob.grad(*args, **kwargs))
+                    elif isinstance(fn, str):
+                        method = getattr(ob, fn, None)
+                        if method is None or not callable(method):
+                            raise ValueError(f"Unknown worker task: {fn}")
+                        results.put(method(*args, **kwargs))
+                    else:
+                        results.put(fn(*args, **kwargs))
             else:
                 with torch.no_grad():
                     if fn == "logits":
@@ -1480,12 +1489,17 @@ class ModelWorker(object):
                         results.put(ob.test(*args, **kwargs))
                     elif fn == "test_loss":
                         results.put(ob.test_loss(*args, **kwargs))
+                    elif isinstance(fn, str):
+                        method = getattr(ob, fn, None)
+                        if method is None or not callable(method):
+                            raise ValueError(f"Unknown worker task: {fn}")
+                        results.put(method(*args, **kwargs))
                     else:
                         results.put(fn(*args, **kwargs))
             tasks.task_done()
 
     def start(self):
-        self.process = mp.Process(
+        self.process = self.ctx.Process(
             target=ModelWorker.run,
             args=(self.model, self.tasks, self.results)
         )

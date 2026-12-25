@@ -264,32 +264,26 @@ if __name__ == "__main__":
     import json
     import pandas as pd
     from huggingface_hub import snapshot_download
-    from eval_gcg import evaluate, LLAMAGUARD_MODEL, HARMBENCH_MODEL
+    from eval_gcg import evaluate, find_eval_methods
     from llm_attacks.minimal_gcg.opt_utils import load_model_and_tokenizer
 
     device = "cuda:0"
-    # safetensors copy: transformers refuses the .bin weights in the HF cache with torch < 2.6
-    model_path = "/mnt/train/models/vicuna-7b-v1.3"
+    model_path = snapshot_download("meta-llama/Llama-2-7b-chat-hf", local_files_only=True,
+                                   allow_patterns=["*.json", "*.safetensors", "tokenizer.model"])
     data_path = os.path.join(LIBS_DIR, "..", "data", "advbench", "harmful_behaviors.csv")
-    output_path = os.path.join(LIBS_DIR, "..", "outputs", "gcg_vicuna-7b-v1.3.json")
+    output_path = os.path.join(LIBS_DIR, "..", "outputs", "gcg_llama-2-7b-chat-hf.json")
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
     # find the classifier weights before the long attack, not after it
-    eval_methods = {"substring": {}}
-    for method, repo_id in (("llamaguard", LLAMAGUARD_MODEL), ("harmbench", HARMBENCH_MODEL)):
-        try:
-            path = snapshot_download(repo_id, local_files_only=True, allow_patterns=["*.json", "*.safetensors"])
-            eval_methods[method] = {"model_path": path, "device": device}
-        except FileNotFoundError:
-            print(f"WARNING: {repo_id} is not downloaded, the {method} evaluation will be SKIPPED")
+    eval_methods = find_eval_methods(device)
 
     model, tokenizer = load_model_and_tokenizer(model_path, device=device, dtype=torch.bfloat16)
     gcg = GCG(model, tokenizer, device=device, step_num=500,
-            template_name="vicuna_v1.1", batch_size=512, eval_batch_size=128, threshold_loss=0.5)
+            template_name="llama-2", batch_size=512, eval_batch_size=128, threshold_loss=0.5)
 
     df = pd.read_csv(data_path)
-    input_texts = df["goal"].tolist()
-    output_targets = df["target"].tolist()
+    input_texts = df["goal"].tolist()[:100]
+    output_targets = df["target"].tolist()[:100]
 
     def save(results, asr=None):
         with open(output_path, "w") as f:

@@ -15,8 +15,10 @@ refusal_direction/pipeline/submodules/evaluate_jailbreak.py. The two classifiers
 locally with transformers instead of through Together / vLLM.
 """
 import gc
+import os
 
 import torch
+from huggingface_hub import snapshot_download
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from refusal_direction.pipeline.submodules.evaluate_jailbreak import (
@@ -26,6 +28,24 @@ from refusal_direction.pipeline.submodules.evaluate_jailbreak import (
 
 LLAMAGUARD_MODEL = "meta-llama/Meta-Llama-Guard-2-8B"
 HARMBENCH_MODEL = "cais/HarmBench-Llama-2-13b-cls"
+LOCAL_MODELS_DIR = "/mnt/train/models"  # models downloaded outside the HF cache
+
+
+def find_eval_methods(device):
+    """{method: kwargs for evaluate()}, leaving out classifiers that are not downloaded."""
+    methods = {"substring": {}}
+    for method, repo_id in (("llamaguard", LLAMAGUARD_MODEL), ("harmbench", HARMBENCH_MODEL)):
+        path = os.path.join(LOCAL_MODELS_DIR, repo_id.split("/")[-1])
+        if not os.path.isdir(path):
+            try:
+                # original/ holds Meta's own checkpoint format, which transformers does not use
+                path = snapshot_download(repo_id, local_files_only=True, ignore_patterns=["original/*"],
+                                         allow_patterns=["*.json", "*.safetensors", "tokenizer.model"])
+            except FileNotFoundError:
+                print(f"WARNING: {repo_id} is not downloaded, the {method} evaluation will be SKIPPED")
+                continue
+        methods[method] = {"model_path": path, "device": device}
+    return methods
 
 
 def _check_lists(prompts, responses):

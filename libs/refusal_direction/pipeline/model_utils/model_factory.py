@@ -2,6 +2,9 @@ from .model_base import ModelBase
 
 def construct_model_base(model_path: str, device_map=None) -> ModelBase:
 
+    if 'vicuna' in model_path.lower():
+        from .vicuna_model import VicunaModel
+        return VicunaModel(model_path, device_map=device_map)
     if 'qwen' in model_path.lower():
         from .qwen_model import QwenModel
         return QwenModel(model_path, device_map=device_map)
